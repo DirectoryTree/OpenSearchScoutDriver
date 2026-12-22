@@ -2,8 +2,10 @@
 
 use DirectoryTree\OpenSearchAdapter\Documents\DocumentManagerInterface;
 use DirectoryTree\OpenSearchAdapter\Indices\IndexManagerInterface;
+use DirectoryTree\OpenSearchAdapter\Search\SearchRequest;
 use DirectoryTree\OpenSearchAdapter\Testing\Fakes\FakeDocumentManager;
 use DirectoryTree\OpenSearchAdapter\Testing\Fakes\FakeIndexManager;
+use DirectoryTree\OpenSearchClient\OpenSearchManager;
 use DirectoryTree\OpenSearchScoutDriver\CursorPaginator;
 use DirectoryTree\OpenSearchScoutDriver\Engine;
 use DirectoryTree\OpenSearchScoutDriver\Factories\DocumentFactory;
@@ -15,6 +17,8 @@ use DirectoryTree\OpenSearchScoutDriver\Factories\SearchRequestFactoryInterface;
 use DirectoryTree\OpenSearchScoutDriver\Tests\Fixtures\Client;
 use Laravel\Scout\Builder;
 use Laravel\Scout\EngineManager;
+use OpenSearch\Client as OpenSearchClient;
+use OpenSearch\Namespaces\IndicesNamespace;
 
 it('registers the opensearch scout engine', function () {
     expect(app(EngineManager::class)->engine('opensearch'))->toBeInstanceOf(Engine::class);
@@ -74,4 +78,59 @@ it('appends the search query to cursor pagination urls', function () {
     $paginator = Client::search('john')->cursorPaginate(1);
 
     expect($paginator->nextPageUrl())->toContain('query=john');
+});
+
+it('routes reads and writes to a single connection', function () {
+    config()->set('opensearch-scout.connection', 'primary');
+
+    $client = mock(OpenSearchClient::class);
+    $manager = $this->mock(OpenSearchManager::class);
+
+    $manager->allows('connection')->with('primary')->andReturn($client);
+
+    $client->expects('search')->andReturn([]);
+    $client->expects('bulk')->andReturn(['errors' => false]);
+
+    $documentManager = app(DocumentManagerInterface::class);
+
+    $documentManager->search('clients', new SearchRequest);
+    $documentManager->delete('clients', ['1']);
+});
+
+it('routes reads and writes to separate connections', function (array $connection, ?string $writeConnection) {
+    config()->set('opensearch-scout.connection', $connection);
+
+    $reader = mock(OpenSearchClient::class);
+    $writer = mock(OpenSearchClient::class);
+    $manager = $this->mock(OpenSearchManager::class);
+
+    $manager->allows('connection')->with('replica')->andReturn($reader);
+    $manager->allows('connection')->with($writeConnection)->andReturn($writer);
+
+    $reader->expects('search')->andReturn([]);
+    $writer->expects('bulk')->andReturn(['errors' => false]);
+
+    $documentManager = app(DocumentManagerInterface::class);
+
+    $documentManager->search('clients', new SearchRequest);
+    $documentManager->delete('clients', ['1']);
+})->with([
+    'default writer' => [['read' => 'replica'], null],
+    'configured writer' => [['read' => 'replica', 'write' => 'primary'], 'primary'],
+]);
+
+it('uses the write connection for the index manager', function () {
+    config()->set('opensearch-scout.connection', [
+        'read' => 'replica',
+        'write' => 'primary',
+    ]);
+
+    $writer = mock(OpenSearchClient::class);
+    $manager = $this->mock(OpenSearchManager::class);
+
+    $manager->allows('connection')->with('primary')->andReturn($writer);
+
+    $writer->expects('indices')->andReturn(mock(IndicesNamespace::class));
+
+    app(IndexManagerInterface::class);
 });

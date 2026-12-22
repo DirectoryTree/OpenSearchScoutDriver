@@ -39,11 +39,29 @@ class OpenSearchScoutServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(DocumentManagerInterface::class, function (Application $app) {
-            return new DocumentManager($app->make(OpenSearchManager::class)->default());
+            [$read, $write] = $this->connectionNames($app);
+
+            $manager = $app->make(OpenSearchManager::class);
+
+            $readClient = $manager->connection($read);
+
+            $readManager = new DocumentManager($readClient);
+
+            if ($read === $write) {
+                return $readManager;
+            }
+
+            $writeClient = $manager->connection($write);
+
+            return $readClient === $writeClient
+                ? $readManager
+                : new ReadWriteDocumentManager($readManager, new DocumentManager($writeClient));
         });
 
         $this->app->singleton(IndexManagerInterface::class, function (Application $app) {
-            return new IndexManager($app->make(OpenSearchManager::class)->default());
+            [, $write] = $this->connectionNames($app);
+
+            return new IndexManager($app->make(OpenSearchManager::class)->connection($write));
         });
 
         $this->app->bind(Engine::class, function (Application $app) {
@@ -93,5 +111,19 @@ class OpenSearchScoutServiceProvider extends ServiceProvider
 
             return $engine->cursorPaginate($this, $perPage, $cursorName, $cursor)->appends('query', $this->query);
         });
+    }
+
+    /**
+     * Resolve the read and write connection names.
+     *
+     * @return array{string|null, string|null}
+     */
+    protected function connectionNames(Application $app): array
+    {
+        $connection = $app->make('config')->get('opensearch-scout.connection');
+
+        return is_array($connection)
+            ? [$connection['read'] ?? null, $connection['write'] ?? null]
+            : [$connection, $connection];
     }
 }
