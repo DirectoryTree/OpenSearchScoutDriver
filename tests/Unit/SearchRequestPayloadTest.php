@@ -7,7 +7,7 @@ use Laravel\Scout\Builder;
 it('can be created from scout builders', function () {
     $builder = (new Builder(new Client, 'john'))
         ->where('email', 'john@example.com')
-        ->whereIn('status', ['active', 'invited']);
+        ->whereIn('status', [0 => 'active', 2 => 'invited']);
 
     $builder->orderBy('email');
 

@@ -167,7 +167,7 @@ class SearchRequestPayload
 
         if (property_exists($builder, 'whereIns')) {
             foreach ($builder->whereIns as $field => $values) {
-                $filter[] = ['terms' => [$field => $values]];
+                $filter[] = ['terms' => [$field => array_values($values)]];
             }
         }
 
