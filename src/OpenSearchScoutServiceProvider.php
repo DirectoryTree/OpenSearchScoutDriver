@@ -39,27 +39,20 @@ class OpenSearchScoutServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(DocumentManagerInterface::class, function (Application $app) {
-            [$read, $write] = $this->connectionNames($app);
-
+            $config = $app->make('config');
             $manager = $app->make(OpenSearchManager::class);
 
-            $readClient = $manager->connection($read);
+            $read = $config->get('opensearch-scout.connection.read');
+            $write = $config->get('opensearch-scout.connection.write');
 
-            $readManager = new DocumentManager($readClient);
-
-            if ($read === $write) {
-                return $readManager;
-            }
-
-            $writeClient = $manager->connection($write);
-
-            return $readClient === $writeClient
-                ? $readManager
-                : new ReadWriteDocumentManager($readManager, new DocumentManager($writeClient));
+            return new ReadWriteDocumentManager(
+                new DocumentManager($manager->connection($read)),
+                new DocumentManager($manager->connection($write)),
+            );
         });
 
         $this->app->singleton(IndexManagerInterface::class, function (Application $app) {
-            [, $write] = $this->connectionNames($app);
+            $write = $app->make('config')->get('opensearch-scout.connection.write');
 
             return new IndexManager($app->make(OpenSearchManager::class)->connection($write));
         });
@@ -111,19 +104,5 @@ class OpenSearchScoutServiceProvider extends ServiceProvider
 
             return $engine->cursorPaginate($this, $perPage, $cursorName, $cursor)->appends('query', $this->query);
         });
-    }
-
-    /**
-     * Resolve the read and write connection names.
-     *
-     * @return array{string|null, string|null}
-     */
-    protected function connectionNames(Application $app): array
-    {
-        $connection = $app->make('config')->get('opensearch-scout.connection');
-
-        return is_array($connection)
-            ? [$connection['read'] ?? null, $connection['write'] ?? null]
-            : [$connection, $connection];
     }
 }
