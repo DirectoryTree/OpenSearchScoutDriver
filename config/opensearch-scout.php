@@ -3,6 +3,22 @@
 return [
     /*
     |--------------------------------------------------------------------------
+    | OpenSearch Connections
+    |--------------------------------------------------------------------------
+    |
+    | Here you may specify the OpenSearch connections Scout should use for
+    | reads and writes. Each uses the client's default connection unless
+    | you specify a connection name from your OpenSearch client config.
+    |
+    */
+
+    'connection' => [
+        'read' => env('OPENSEARCH_SCOUT_READ_CONNECTION'),
+        'write' => env('OPENSEARCH_SCOUT_WRITE_CONNECTION'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Refresh Documents
     |--------------------------------------------------------------------------
     |

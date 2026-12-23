@@ -39,11 +39,22 @@ class OpenSearchScoutServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(DocumentManagerInterface::class, function (Application $app) {
-            return new DocumentManager($app->make(OpenSearchManager::class)->default());
+            $config = $app->make('config');
+            $manager = $app->make(OpenSearchManager::class);
+
+            $read = $config->get('opensearch-scout.connection.read');
+            $write = $config->get('opensearch-scout.connection.write');
+
+            return new ReadWriteDocumentManager(
+                new DocumentManager($manager->connection($read)),
+                new DocumentManager($manager->connection($write)),
+            );
         });
 
         $this->app->singleton(IndexManagerInterface::class, function (Application $app) {
-            return new IndexManager($app->make(OpenSearchManager::class)->default());
+            $write = $app->make('config')->get('opensearch-scout.connection.write');
+
+            return new IndexManager($app->make(OpenSearchManager::class)->connection($write));
         });
 
         $this->app->bind(Engine::class, function (Application $app) {

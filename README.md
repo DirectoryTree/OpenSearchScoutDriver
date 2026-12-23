@@ -60,9 +60,7 @@ Configure the OpenSearch client connection in `config/opensearch-client.php`:
 
 'connections' => [
     'default' => [
-        'hosts' => [
-            env('OPENSEARCH_HOST', 'localhost:9200'),
-        ],
+        'base_uri' => env('OPENSEARCH_HOST', 'http://localhost:9200'),
     ],
 ],
 ```
@@ -70,8 +68,17 @@ Configure the OpenSearch client connection in `config/opensearch-client.php`:
 The Scout driver configuration is published to `config/opensearch-scout.php`:
 
 ```php
+'connection' => [
+    'read' => env('OPENSEARCH_SCOUT_READ_CONNECTION'),
+    'write' => env('OPENSEARCH_SCOUT_WRITE_CONNECTION'),
+],
+
 'refresh_documents' => env('OPENSEARCH_SCOUT_REFRESH_DOCUMENTS', false),
 ```
+
+Scout uses the client's default connection for both reads and writes. You can override either one with a connection name from `config/opensearch-client.php`.
+
+For example, set `OPENSEARCH_SCOUT_READ_CONNECTION=replica` to send searches to a replica while keeping writes and index management on the default connection.
 
 ## Usage
 
