@@ -56,7 +56,7 @@ it('indexes searches paginates deletes and flushes models against opensearch', f
 
     expect(Client::search('Smith')->get()->pluck('id')->all())->toBe([1, 2])
         ->and(Client::search('')->where('email', 'jane@example.com')->get()->pluck('id')->all())->toBe([2])
-        ->and(Client::search('')->whereIn('email', ['john@example.com', 'taylor@example.com'])->get()->pluck('id')->all())->toBe([1, 3])
+        ->and(Client::search('')->whereIn('email', [1 => 'john@example.com', 3 => 'taylor@example.com'])->get()->pluck('id')->all())->toBe([1, 3])
         ->and(Client::search('')->orderBy('name', 'asc')->paginate(2)->pluck('id')->all())->toBe([2, 1]);
 
     $page = Client::search('')
